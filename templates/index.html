@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StayFinder – Find a flat, PG or mess and predict its price</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="{{url_for('static', filename='style.css')}}">
+</head>
+<body>
+
+<header class="topbar">
+  <a href="#home" class="brand">StayFinder</a>
+  <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false">Menu</button>
+  <nav id="nav">
+    <a href="#search">Search</a>
+    <a href="#results">Listings</a>
+    <a href="#map-section">Map</a>
+    <a href="#compare">Compare</a>
+    <a href="#predict">Predict price</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</header>
+
+<main>
+<!-- HERO + SEARCH -->
+<section class="hero" id="home">
+  <div class="hero-text">
+    <h1>Find a place that fits your life, then check if the price is fair.</h1>
+    <p>Rent a room, book a PG or mess, or buy a flat for your family. Search by area, facilities and distance to the station.</p>
+  </div>
+
+  <form class="search-card" id="search" novalidate>
+    <h2>Search properties</h2>
+
+    <div class="tabs" role="tablist" id="typeTabs">
+      <button type="button" class="tab active" data-type="PG">PG</button>
+      <button type="button" class="tab" data-type="Mess">Mess</button>
+      <button type="button" class="tab" data-type="Rent">Rent a flat</button>
+      <button type="button" class="tab" data-type="Buy">Buy a flat</button>
+    </div>
+
+    <div class="grid2">
+      <label>Location
+        <select id="location" required>
+          <option value="">Choose an area</option>
+          <option>Salt Lake</option><option>Howrah</option><option>Barasat</option>
+          <option>Dum Dum</option><option>Jadavpur</option><option>Kalyani</option>
+        </select>
+        <small class="err" id="err-location"></small>
+      </label>
+      <label>Max budget (₹ / month, or ₹ lakh to buy)
+        <input type="number" id="budget" min="0" placeholder="e.g. 8000">
+      </label>
+    </div>
+
+    <div id="personBox" class="grid2">
+      <label>Your age
+        <input type="number" id="age" min="16" max="80" placeholder="e.g. 21">
+        <small class="err" id="err-age"></small>
+      </label>
+      <label>Gender
+        <select id="gender">
+          <option value="">Select</option>
+          <option>Male</option><option>Female</option><option>Other</option>
+        </select>
+        <small class="err" id="err-gender"></small>
+      </label>
+      <label>Sharing
+        <select id="sharing">
+          <option value="">Any</option>
+          <option value="1">Single</option><option value="2">Double</option>
+          <option value="3">Triple</option><option value="4">4 or more</option>
+        </select>
+      </label>
+      <p class="note">Age and gender are needed for PG and mess so owners can keep the place safe and suitable for residents.</p>
+    </div>
+
+    <fieldset id="amenityBox">
+      <legend>Facilities</legend>
+      <label class="chk"><input type="checkbox" value="Wi-Fi"> Free Wi-Fi</label>
+      <label class="chk"><input type="checkbox" value="AC"> AC</label>
+      <label class="chk"><input type="checkbox" value="Kitchen"> Kitchen</label>
+      <label class="chk"><input type="checkbox" value="Food"> Food included</label>
+      <label class="chk"><input type="checkbox" value="Laundry"> Laundry</label>
+      <label class="chk"><input type="checkbox" value="Washing machine"> Washing machine</label>
+      <label class="chk"><input type="checkbox" value="Hot & cold water"> Hot &amp; cold water</label>
+    </fieldset>
+
+    <button type="submit" class="btn primary">Search</button>
+  </form>
+</section>
+
+<!-- RESULTS -->
+<section class="block" id="results">
+  <div class="block-head">
+    <h2>Listings <span id="count" class="muted"></span></h2>
+    <label class="inline">Sort by
+      <select id="sort">
+        <option value="price-asc">Price: low to high</option>
+        <option value="price-desc">Price: high to low</option>
+        <option value="station">Nearest station</option>
+      </select>
+    </label>
+  </div>
+  <div id="cards" class="cards"></div>
+</section>
+
+<!-- MAP -->
+<section class="block alt" id="map-section">
+  <div class="block-head">
+    <h2>Map</h2>
+    <label class="inline">Show distance to
+      <select id="poiSelect">
+        <option value="station">Nearest station</option>
+        <option value="airport">Airport</option>
+        <option value="road">Main road</option>
+      </select>
+    </label>
+  </div>
+  <div id="map" aria-label="Map of properties"></div>
+  <p class="note">Pick a marker to see the property. Blue dots are stations and the airport.</p>
+</section>
+
+<!-- COMPARE -->
+<section class="block" id="compare">
+  <div class="block-head"><h2>Compare prices</h2></div>
+  <p class="note">Tick “Compare” on up to 4 listings, or see the average price by area below.</p>
+  <div class="charts">
+    <div class="chart-box"><canvas id="compareChart"></canvas></div>
+    <div class="chart-box"><canvas id="areaChart"></canvas></div>
+  </div>
+</section>
+
+<!-- PREDICT -->
+<section class="block alt" id="predict">
+  <div class="predict-wrap">
+    <div>
+      <h2>Predict a price</h2>
+      <p>Enter the details and our model estimates a fair monthly rent or sale price. Use it to check whether a listing is overpriced.</p>
+    </div>
+    <form id="predictForm" class="search-card" novalidate>
+      <div class="grid2">
+        <label>Area
+          <select id="p-loc" required>
+            <option value="">Choose an area</option>
+            <option>Salt Lake</option><option>Howrah</option><option>Barasat</option>
+            <option>Dum Dum</option><option>Jadavpur</option><option>Kalyani</option>
+          </select>
+        </label>
+        <label>Property type
+          <select id="p-type">
+            <option>Flat (rent)</option><option>Flat (buy)</option><option>PG</option><option>Mess</option>
+          </select>
+        </label>
+        <label>Size (sq ft)
+          <input type="number" id="p-sqft" min="50" placeholder="e.g. 650" required>
+        </label>
+        <label>Bedrooms
+          <input type="number" id="p-bed" min="1" max="6" value="2">
+        </label>
+        <label>Distance to station (km)
+          <input type="number" id="p-dist" min="0" step="0.1" value="1">
+        </label>
+        <label>Furnishing
+          <select id="p-furn"><option>Unfurnished</option><option>Semi-furnished</option><option>Furnished</option></select>
+        </label>
+      </div>
+      <small class="err" id="err-predict"></small>
+      <button class="btn primary" type="submit">Predict price</button>
+      <div class="result" id="predictResult" hidden></div>
+    </form>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="block" id="contact">
+  <h2>Contact us</h2>
+  <form id="enquiryForm" class="stack" novalidate>
+    <label>Name <input id="e-name" required></label>
+    <label>Phone <input id="e-phone" inputmode="numeric" placeholder="10-digit number"></label>
+    <label>Message <textarea id="e-msg" rows="3" required></textarea></label>
+    <small class="err" id="err-enquiry"></small>
+    <button class="btn primary" type="submit">Send enquiry</button>
+  </form>
+</section>
+</main>
+
+<footer>© 2026 StayFinder · College group project</footer>
+
+<!-- DETAILS MODAL -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+    <button class="close" id="closeModal" aria-label="Close">×</button>
+    <h3 id="mTitle"></h3>
+    <div id="mBody"></div>
+    <form id="modalForm" class="stack" novalidate>
+      <label>Your name <input id="m-name"></label>
+      <label>Phone <input id="m-phone" inputmode="numeric"></label>
+      <small class="err" id="err-modal"></small>
+      <button class="btn primary" type="submit">Request a call back</button>
+    </form>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="{{url_for('static', filename='script.js')}}"></script>
+</body>
+</html>
